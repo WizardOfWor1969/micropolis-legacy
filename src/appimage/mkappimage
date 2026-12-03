@@ -67,7 +67,9 @@ cp "$HERE/micropolis-legacy.desktop" "$APPDIR/usr/share/applications/"
 for s in 64 128 256; do
     cp "$HERE/micropolis-legacy-$s.png" "$APPDIR/usr/share/icons/hicolor/${s}x${s}/apps/micropolis-legacy.png"
 done
-ln -s usr/share/icons/hicolor/256x256/apps/micropolis-legacy.png "$APPDIR/.DirIcon"
+# appimagetool looks for the desktop file's icon at the top of the AppDir
+cp "$HERE/micropolis-legacy-256.png" "$APPDIR/micropolis-legacy.png"
+ln -s micropolis-legacy.png "$APPDIR/.DirIcon"
 chmod -R a+rX "$APPDIR"
 
 mkdir -p "$(dirname "$OUT")"

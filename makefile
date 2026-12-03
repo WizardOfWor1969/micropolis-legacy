@@ -22,9 +22,11 @@ TCLX = $(MAKE) -C src/tclx TCL_CONFIG_FILE=linux CC=gcc YACC="bison -y" \
 	OPTIMIZE_FLAG="$(OPTFLAGS) -DIS_LINUX" XCFLAGS=
 
 # Package the game as an AppImage.  SIMCITY must name a DUX SimCity for Unix
-# tree (res/, images/, cities/); use the IRIX release, whose scripts match
-# this code's Tcl 6.4 and Tk.  APPIMAGETOOL is the appimagetool binary.
-SIMCITY ?= /usr/SimCity
+# tree (res/, images/, cities/), by default the SimCity directory here, which
+# .gitignore keeps out of the repository.  It must be the IRIX release, whose
+# scripts match this code's Tcl 6.4 and Tk: the Linux 3.6b demo's are for
+# Tcl 7.  APPIMAGETOOL is the appimagetool binary.
+SIMCITY ?= SimCity
 APPIMAGETOOL ?= appimagetool
 APPIMAGE ?= build/MicropolisLegacy-x86_64.AppImage
 

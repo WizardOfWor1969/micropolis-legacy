@@ -27,9 +27,9 @@ Needs `gcc`, `bison` and the X11 headers and libraries (`libx11-dev` and `libxex
 
 This builds the bundled Tcl, TclX, XPM and Tk libraries and leaves the `sim` binary in `src/sim/`. The Linux configuration lives in the `makefile.linux` files next to the per-system `makefile`s. `make clean` removes everything.
 
-To package it as an AppImage, point `make appimage` at a DUX SimCity tree (see Installation) and at an [appimagetool](https://github.com/AppImage/appimagetool/releases) binary:
+To package it as an AppImage, put a DUX SimCity tree (see Installation) in a `SimCity` directory at the top of this repository, where `.gitignore` keeps the game's copyrighted files out of git, and point `make appimage` at an [appimagetool](https://github.com/AppImage/appimagetool/releases) binary. It has to be the IRIX release: the Linux 3.6b demo's scripts are for Tcl 7 and won't run. `SIMCITY=/path/to/SimCity` uses a tree somewhere else.
 
-    make appimage SIMCITY=/path/to/SimCity APPIMAGETOOL=/path/to/appimagetool-x86_64.AppImage
+    make appimage APPIMAGETOOL=/path/to/appimagetool-x86_64.AppImage
 
 The result is `build/MicropolisLegacy-x86_64.AppImage`. It bundles the X libraries and the game's resources, and patches its own copies of the scripts with the TrueColor fix described below and with sound, which DUX never released: the sound server was a separate program, so the game is silent without the patch. The AppImage plays the `.au` effects with the first of `pw-cat`, `paplay`, `play`, `aplay` and `ffplay` it finds; with `sox` installed, each one is first stripped of the DC offset it stops on and faded at the ends, since the recordings end in a thump otherwise (kept in `~/.cache/micropolis-legacy`). A silent stream keeps the audio device awake for as long as the game runs, so that the first sound after a pause isn't lost to a slow wake-up. The Sound entry in the Options menu still turns them off. The mounted AppImage is read-only, so saved cities go to `~/.local/share/micropolis-legacy/cities`; set `SIMHOME` to use some other directory.
 
