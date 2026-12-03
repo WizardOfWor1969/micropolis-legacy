@@ -1,3 +1,22 @@
 # The DUX SimCity for Unix assets (see Installation in README.md) are
 # copyrighted game data: keep them local, never in the repository.
 /SimCity/
+
+# Build output: make clean removes it all.
+*.o
+*.a
+made.tmp
+/build/
+/src/X11/
+/src/sim/sim
+/src/tclx/tcl
+/src/tclx/wish
+/src/tclx/tcldef
+/src/tclx/src/tclxgdat.c
+/src/tclx/tcllib/tcl.tlb
+/src/tclx/tcllib/tk.tcl
+/src/tclx/tcllib/wishx.tcl
+/src/tclx/tkucbsrc/main.c
+/src/tclx/tkucbsrc/tkevent.c
+/src/tclx/ucbsrc/tclbasic.c
+/src/tclx/ucbsrc/tclexpr.c
