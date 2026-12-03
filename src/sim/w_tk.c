@@ -759,6 +759,10 @@ tk_main()
 
   Tk_MainLoop();
 
+  /* stop any sound still playing, looping ones especially, before the
+     interpreter that started them goes away */
+  ShutDownSound();
+
   sim_exit(0); /* Just sets tkMustExit and ExitReturn */
 
  bail:

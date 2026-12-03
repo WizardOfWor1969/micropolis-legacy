@@ -1,6 +1,6 @@
 --- simcity.tcl.orig
 +++ simcity.tcl
-@@ -780,41 +780,274 @@
+@@ -780,41 +780,298 @@
  
  
  proc UIInitializeSound {} {
@@ -9,7 +9,7 @@
  
  
  proc UIShutDownSound {} {
-+  SoundStopName keepalive
++  UISoundOff
  }
  
  
@@ -121,7 +121,10 @@
 +  set SoundPid(keepalive) $pidfile
 +}
 +
-+proc SoundWav {name speed loop} {
++# Returns the file to play and how many copies of the sound it holds:
++# with sox, up to 40 repeats are joined into one file, so that a repeated
++# sound restarts rarely and every repeat begins and ends at silence.
++proc SoundWav {name speed copies} {
 +  global SoundFile SoundCache tk_library env
 +  set dir $tk_library
 +  if {[info exists env(SIMRES)]} {
@@ -135,7 +138,7 @@
 +  # a thump.  sox takes the DC offset off and fades the ends, once, with
 +  # the result cached; without sox the .au is played as it is.
 +  if {[auto_execok sox] == ""} {
-+    return $au
++    return [list $au 1]
 +  }
 +  if {![info exists SoundCache]} {
 +    if {[info exists env(XDG_CACHE_HOME)]} {
@@ -148,8 +151,8 @@
 +  }
 +  set speed [expr {$speed / 10 * 10}]
 +  set suffix ""
-+  if {$loop} {
-+    set suffix "-loop"
++  if {$copies > 1} {
++    set suffix "-x$copies"
 +  }
 +  set wav $SoundCache/$name-$speed$suffix.wav
 +  if {![file exists $wav]} {
@@ -157,27 +160,25 @@
 +    if {$speed != 100} {
 +      set effects "speed [expr {$speed / 100.0}] $effects"
 +    }
-+    if {$loop} {
-+      # 40 copies of the faded segment, so that the loop restarts rarely
-+      # and every repeat still begins and ends at silence
++    if {$copies > 1} {
 +      set part $SoundCache/$name-$speed$suffix-part.wav
-+      set copies {}
-+      for {set i 0} {$i < 40} {incr i} {
-+        lappend copies $part
++      set parts {}
++      for {set i 0} {$i < $copies} {incr i} {
++        lappend parts $part
 +      }
 +      if {[catch {eval exec sox $au $part $effects}] ||
-+          [catch {eval exec sox $copies $wav}]} {
++          [catch {eval exec sox $parts $wav}]} {
 +        catch {exec rm -f $part}
-+        return $au
++        return [list $au 1]
 +      }
 +      catch {exec rm -f $part}
 +    } else {
 +      if {[catch {eval exec sox $au $wav $effects}]} {
-+        return $au
++        return [list $au 1]
        }
      }
    }
-+  return $wav
++  return [list $wav $copies]
 +}
 +
 +proc SoundStopName {name} {
@@ -197,7 +198,7 @@
 +  }
 +}
 +
-+proc SoundPlay {name replay loop speed} {
++proc SoundPlay {name replay repeat speed} {
 +  global SoundFile SoundPid tk_library env
 +  if {![info exists SoundFile($name)]} {
 +    return
@@ -214,12 +215,27 @@
 +      return
 +    }
 +  }
++  # "-repeat N" plays the sound N times, as many copies to a file as
++  # SoundWav will join and the file as many times as it takes
++  set plays [expr {($repeat + 39) / 40}]
++  set wav [SoundWav $name $speed [expr {($repeat + $plays - 1) / $plays}]]
++  set plays [expr {($repeat + [lindex $wav 1] - 1) / [lindex $wav 1]}]
 +  set cmd $player
-+  lappend cmd [SoundWav $name $speed $loop]
++  lappend cmd [lindex $wav 0]
 +  set pidfile [SoundDir]/$name.pid
-+  if {$loop} {
-+    set script {echo $$ > "$0"; trap 'kill $child 2>/dev/null; exit 0' TERM INT HUP
-+while :; do "$@" </dev/null >/dev/null 2>&1 & child=$!; while kill -0 $child 2>/dev/null; do sleep 0.05; done; done}
++  if {$repeat > 1} {
++    # a repeated sound can run for a while, so it watches the game's pid
++    # as the keepalive does, and ends with the game however the game
++    # ends, a crash or kill included
++    set script {echo $$ > "$0"; game=$1; plays=$2; shift 2; trap 'kill $child 2>/dev/null; exit 0' TERM INT HUP
++alive() { [ -z "$game" ] || kill -0 "$game" 2>/dev/null; }
++while [ "$plays" -gt 0 ] && alive; do
++  "$@" </dev/null >/dev/null 2>&1 & child=$!
++  while kill -0 $child 2>/dev/null && alive; do sleep 0.05; done
++  plays=$((plays - 1))
++done
++kill $child 2>/dev/null}
++    set cmd [concat [list [SoundGamePid] $plays] $cmd]
 +  } else {
 +    set script {echo $$ > "$0"; exec "$@" </dev/null >/dev/null 2>&1}
 +  }
@@ -265,16 +281,21 @@
 +    return
 +  }
 +  set replay 0
-+  set loop 0
++  set repeat 1
 +  set speed 100
-+  set options [lrange $words 2 [expr {[llength $words] - 1}]]
++  # some callers quote their options, as in {"-repeat 16"}
++  set options {}
++  foreach word [lrange $words 2 [expr {[llength $words] - 1}]] {
++    lappend options [string trim $word "\""]
++  }
 +  for {set i 0} {$i < [llength $options]} {incr i} {
 +    set option [lindex $options $i]
 +    if {$option == "-replay"} {
 +      set replay 1
 +    } else {
 +      if {$option == "-repeat"} {
-+        set loop 1
++        incr i
++        set repeat [lindex $options $i]
 +      } else {
 +        if {$option == "-speed"} {
 +          incr i
@@ -283,7 +304,10 @@
        }
      }
    }
-+  SoundPlay $name $replay $loop $speed
++  if {[catch {expr {$repeat < 1}} few] || $few} {
++    set repeat 1
++  }
++  SoundPlay $name $replay $repeat $speed
  }
  
 +SoundKeepAlive
@@ -291,7 +315,7 @@
  
  proc KillSoundServers {} {
    global SoundServers
-@@ -856,11 +1089,12 @@
+@@ -856,11 +1113,12 @@
  }
  
  
@@ -306,7 +330,7 @@
  proc SetupSoundServer {win} {
    AddSoundServer $win
  }
-@@ -891,9 +1125,16 @@
+@@ -891,9 +1149,16 @@
  
  
  proc UISoundOff {} {
