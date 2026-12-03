@@ -1,0 +1,71 @@
+#!/bin/sh
+# Build an AppImage of Micropolis Legacy.
+#
+# usage: mkappimage ASSETDIR [APPIMAGETOOL] [OUTPUT]
+#
+#   ASSETDIR      a DUX SimCity for Unix tree holding res/, images/ and cities/.
+#                 Use the IRIX release: its scripts are written for this code's
+#                 Tcl 6.4 and Tk, unlike the later Linux 3.6b demo's.
+#   APPIMAGETOOL  path to appimagetool (default: appimagetool on PATH)
+#   OUTPUT        the .AppImage to write (default: build/MicropolisLegacy-x86_64.AppImage)
+#
+# Needs the game built first (make), plus ldd and patch. Nothing in ASSETDIR
+# is modified.
+
+set -e
+
+HERE=$(cd "$(dirname "$0")" && pwd)
+TOP=$(cd "$HERE/../.." && pwd)
+
+if [ -z "$1" ]; then
+    echo "usage: $0 ASSETDIR [APPIMAGETOOL] [OUTPUT]" >&2
+    exit 2
+fi
+ASSETS=$(cd "$1" && pwd)
+TOOL=${2:-appimagetool}
+OUT=${3:-$TOP/build/MicropolisLegacy-x86_64.AppImage}
+SIM=$TOP/src/sim/sim
+
+[ -x "$SIM" ] || { echo "$SIM is missing; run make first" >&2; exit 1; }
+for d in res images cities; do
+    [ -d "$ASSETS/$d" ] || { echo "$ASSETS/$d is missing; not a DUX SimCity tree?" >&2; exit 1; }
+done
+
+APPDIR=$TOP/build/appimage/MicropolisLegacy.AppDir
+SHARE=$APPDIR/usr/share/micropolis-legacy
+rm -rf "$TOP/build/appimage"
+mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib" "$APPDIR/usr/share/applications" "$SHARE"
+for s in 64 128 256; do
+    mkdir -p "$APPDIR/usr/share/icons/hicolor/${s}x${s}/apps"
+done
+
+# The game, and the X libraries it was built against (glibc stays on the host's).
+cp "$SIM" "$APPDIR/usr/bin/sim"
+LD_PRELOAD= ldd "$SIM" | awk '/=> \//{print $3}' | while read -r lib; do
+    case $(basename "$lib") in
+        libc.so*|libm.so*|libdl.so*|libpthread.so*|librt.so*|ld-linux*) ;;
+        *) cp -L "$lib" "$APPDIR/usr/lib/" ;;
+    esac
+done
+
+# Resources. Drop any bundled DUX binary: ours is the one in usr/bin.
+cp -RP "$ASSETS/res" "$ASSETS/images" "$ASSETS/cities" "$SHARE/"
+rm -f "$SHARE/res/sim"
+
+# The scripts turn away TrueColor displays; this build handles them.
+if ! patch -N -r /dev/null -s -p0 -d "$SHARE/res" < "$HERE/whead-truecolor.patch"; then
+    echo "warning: could not apply the TrueColor display fix to res/whead.tcl" >&2
+fi
+
+install -m 755 "$HERE/AppRun" "$APPDIR/AppRun"
+cp "$HERE/micropolis-legacy.desktop" "$APPDIR/"
+cp "$HERE/micropolis-legacy.desktop" "$APPDIR/usr/share/applications/"
+for s in 64 128 256; do
+    cp "$HERE/micropolis-legacy-$s.png" "$APPDIR/usr/share/icons/hicolor/${s}x${s}/apps/micropolis-legacy.png"
+done
+ln -s usr/share/icons/hicolor/256x256/apps/micropolis-legacy.png "$APPDIR/.DirIcon"
+chmod -R a+rX "$APPDIR"
+
+mkdir -p "$(dirname "$OUT")"
+"$TOOL" -n "$APPDIR" "$OUT"
+echo "wrote $OUT"

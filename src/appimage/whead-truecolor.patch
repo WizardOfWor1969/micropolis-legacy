@@ -1,0 +1,11 @@
+--- whead.tcl.orig
++++ whead.tcl
+@@ -12,6 +12,8 @@
+   set visual [winfo screenvisual $win]
+   set depth [winfo screendepth $win]
+   if {!(("$visual" == "pseudocolor") ||
++        ("$visual" == "truecolor") ||
++        ("$visual" == "directcolor") ||
+         (("$visual" == "staticgray") &&
+          ($depth == 1)))} {
+     catch "destroy $win"

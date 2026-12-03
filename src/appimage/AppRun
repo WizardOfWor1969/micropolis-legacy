@@ -1,0 +1,33 @@
+#!/bin/sh
+# AppRun for Micropolis Legacy.
+#
+# The AppImage is mounted read-only, but the game looks for its resources
+# under $SIMHOME and the scripts save cities into a cities/ directory next
+# to the working directory. So keep a small writable home that points at the
+# bundled resource trees. An SIMHOME set by the caller is left alone.
+
+APPDIR="${APPDIR:-$(dirname "$(readlink -f "$0")")}"
+SHARE="$APPDIR/usr/share/micropolis-legacy"
+
+if [ -z "$SIMHOME" ]; then
+    SIMHOME="${XDG_DATA_HOME:-$HOME/.local/share}/micropolis-legacy"
+    mkdir -p "$SIMHOME" || exit 1
+    # The mount point's name changes from run to run, so re-point the links
+    # every time; a real directory there is the user's own and is left alone.
+    for d in res images; do
+        if [ -d "$SIMHOME/$d" ] && [ ! -L "$SIMHOME/$d" ]; then
+            :
+        else
+            ln -sfn "$SHARE/$d" "$SIMHOME/$d"
+        fi
+    done
+    if [ ! -d "$SIMHOME/cities" ]; then
+        cp -R "$SHARE/cities" "$SIMHOME/cities"
+    fi
+    cd "$SIMHOME"
+fi
+export SIMHOME
+export SIMRES="$SHARE/res"
+export LD_LIBRARY_PATH="$APPDIR/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+
+exec "$APPDIR/usr/bin/sim" "$@"

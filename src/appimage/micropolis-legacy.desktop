@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Micropolis Legacy
+Comment=DUX SimCity for Unix, built from the Micropolis sources
+Exec=sim
+Icon=micropolis-legacy
+Categories=Game;Simulation;
+Terminal=false
+StartupWMClass=Micropolis

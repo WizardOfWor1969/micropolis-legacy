@@ -21,9 +21,19 @@ OPTFLAGS = -O2 -fno-strict-aliasing -std=gnu89 \
 TCLX = $(MAKE) -C src/tclx TCL_CONFIG_FILE=linux CC=gcc YACC="bison -y" \
 	OPTIMIZE_FLAG="$(OPTFLAGS) -DIS_LINUX" XCFLAGS=
 
-.PHONY: all sim tclx tk xpm tcl clean
+# Package the game as an AppImage.  SIMCITY must name a DUX SimCity for Unix
+# tree (res/, images/, cities/); use the IRIX release, whose scripts match
+# this code's Tcl 6.4 and Tk.  APPIMAGETOOL is the appimagetool binary.
+SIMCITY ?= /usr/SimCity
+APPIMAGETOOL ?= appimagetool
+APPIMAGE ?= build/MicropolisLegacy-x86_64.AppImage
+
+.PHONY: all sim tclx tk xpm tcl clean appimage
 
 all: sim
+
+appimage: sim
+	sh src/appimage/mkappimage "$(SIMCITY)" "$(APPIMAGETOOL)" "$(APPIMAGE)"
 
 sim: tclx
 	$(MAKE) -C src/sim -f makefile.linux
@@ -49,3 +59,4 @@ clean:
 	$(MAKE) -C src/tk -f makefile.linux clean
 	$(MAKE) -C src/xpm -f makefile.linux clean
 	$(MAKE) -C src/tcl -f makefile.linux clean
+	rm -rf build

@@ -27,6 +27,12 @@ Needs `gcc`, `bison` and the X11 headers and libraries (`libx11-dev` and `libxex
 
 This builds the bundled Tcl, TclX, XPM and Tk libraries and leaves the `sim` binary in `src/sim/`. The Linux configuration lives in the `makefile.linux` files next to the per-system `makefile`s. `make clean` removes everything.
 
+To package it as an AppImage, point `make appimage` at a DUX SimCity tree (see Installation) and at an [appimagetool](https://github.com/AppImage/appimagetool/releases) binary:
+
+    make appimage SIMCITY=/path/to/SimCity APPIMAGETOOL=/path/to/appimagetool-x86_64.AppImage
+
+The result is `build/MicropolisLegacy-x86_64.AppImage`. It bundles the X libraries and the game's resources, and applies the TrueColor fix described below to its own copy of `res/whead.tcl`. The mounted AppImage is read-only, so saved cities go to `~/.local/share/micropolis-legacy/cities`; set `SIMHOME` to use some other directory.
+
 ## Troubleshooting
 
 ### Couldn't add a player on :0.0...
