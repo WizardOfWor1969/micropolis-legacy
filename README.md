@@ -13,6 +13,20 @@ Unpack the tarball to a folder on your disk, typically under `/usr/SimCity`.
 
 Replace `/usr/SimCity/res/sim` with the binary from the releases folder (or compile yourself). 
 
+The scripts must come from the IRIX release, which is written for this code's Tcl 6.4 and Tk. The later Linux 3.6b demo ships Tcl 7 / Tk 3.6 scripts instead, which stop with `wrong version of Tcl loaded (6.4): need 7.x`. Its `cities` and `images` are fine, though.
+
+Set `SIMHOME` to that folder and `SIMRES` to its `res` directory, then run the binary. The `SimCity` demo launcher does this in csh; it comes down to:
+
+    SIMHOME=/usr/SimCity SIMRES=/usr/SimCity/res /usr/SimCity/res/sim
+
+## Building on Linux
+
+Needs `gcc`, `bison` and the X11 headers and libraries (`libx11-dev` and `libxext-dev` on Debian). Then from the top of the tree:
+
+    make
+
+This builds the bundled Tcl, TclX, XPM and Tk libraries and leaves the `sim` binary in `src/sim/`. The Linux configuration lives in the `makefile.linux` files next to the per-system `makefile`s. `make clean` removes everything.
+
 ## Troubleshooting
 
 ### Couldn't add a player on :0.0...
