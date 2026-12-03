@@ -153,7 +153,7 @@ VoteProblems(void)
       z++;
     }
     x++;
-    if (x > PROBNUM) x = 0;
+    if (x >= PROBNUM) x = 0;
     count++;
   }
 }
