@@ -1,6 +1,15 @@
 --- simcity.tcl.orig
 +++ simcity.tcl
-@@ -787,32 +787,220 @@
+@@ -780,41 +780,274 @@
+ 
+ 
+ proc UIInitializeSound {} {
++  SoundKeepAlive
+ }
+ 
+ 
+ proc UIShutDownSound {} {
++  SoundStopName keepalive
  }
  
  
@@ -47,6 +56,7 @@
 +  }
 +  set SoundPlayer {}
 +  foreach candidate {
++    {pw-cat -p}
 +    {paplay}
 +    {play -q}
 +    {aplay -q}
@@ -60,16 +70,55 @@
 +  return $SoundPlayer
 +}
 +
++proc SoundGamePid {} {
++  global SoundGamePid
++  if {[info exists SoundGamePid]} {
++    return $SoundGamePid
++  }
++  if {[catch {set SoundGamePid [file tail [file readlink /proc/self]]}]} {
++    set SoundGamePid ""
++  }
++  return $SoundGamePid
++}
++
 +proc SoundDir {} {
 +  global SoundDir env
 +  if {[info exists SoundDir]} {
 +    return $SoundDir
 +  }
-+  if {[catch {set SoundDir /tmp/simcity-sound-[file tail [file readlink /proc/self]]}]} {
-+    set SoundDir /tmp/simcity-sound-$env(USER)
++  set SoundDir /tmp/simcity-sound-$env(USER)
++  if {[SoundGamePid] != ""} {
++    set SoundDir /tmp/simcity-sound-[SoundGamePid]
 +  }
 +  catch {exec mkdir -p $SoundDir}
 +  return $SoundDir
++}
++
++# Audio devices that suspend when idle, HDMI ones especially, take a second
++# or more to wake, which loses the first sound after a pause.  A silent
++# stream keeps the device awake for as long as the game runs; the shell
++# watching it exits on its own if the game dies.
++proc SoundKeepAlive {} {
++  global Sound SoundPid
++  if {(!$Sound) || ([info exists SoundPid(keepalive)])} {
++    return
++  }
++  set game [SoundGamePid]
++  if {($game == "") || ([auto_execok paplay] == "")} {
++    return
++  }
++  set script {echo $$ > "$0"; game=$1; shift; trap 'kill $child 2>/dev/null; exit 0' TERM INT HUP
++while kill -0 "$game" 2>/dev/null; do
++  "$@" </dev/null >/dev/null 2>&1 & child=$!
++  while kill -0 $child 2>/dev/null && kill -0 "$game" 2>/dev/null; do sleep 1; done
++  kill $child 2>/dev/null; wait $child 2>/dev/null
++done}
++  set pidfile [SoundDir]/keepalive.pid
++  if {![catch {open $pidfile w} f]} {
++    close $f
++  }
++  catch {eval exec sh -c [list $script] $pidfile $game paplay --raw --format=s16le --rate=8000 --channels=1 /dev/zero &}
++  set SoundPid(keepalive) $pidfile
 +}
 +
 +proc SoundWav {name speed loop} {
@@ -129,8 +178,8 @@
      }
    }
 +  return $wav
- }
- 
++}
++
 +proc SoundStopName {name} {
 +  global SoundPid
 +  if {[info exists SoundPid($name)]} {
@@ -157,6 +206,7 @@
 +  if {$player == ""} {
 +    return
 +  }
++  SoundKeepAlive
 +  if {$replay} {
 +    SoundStopName $name
 +  } else {
@@ -182,13 +232,13 @@
 +  }
 +  catch {eval exec sh -c [list $script] $pidfile $cmd &}
 +  set SoundPid($name) $pidfile
-+}
-+
-+
+ }
+ 
+ 
 +proc UIDoSoundOn {win cmd} {
 +  UIDoSound "sound $cmd"
 +}
- 
++
  proc UIDoSound {cmd} {
 -  global Sound SoundServers
 -  if {$Sound} {
@@ -236,8 +286,12 @@
 +  SoundPlay $name $replay $loop $speed
  }
  
++SoundKeepAlive
++
  
-@@ -856,11 +1044,12 @@
+ proc KillSoundServers {} {
+   global SoundServers
+@@ -856,11 +1089,12 @@
  }
  
  
@@ -252,7 +306,7 @@
  proc SetupSoundServer {win} {
    AddSoundServer $win
  }
-@@ -891,9 +1080,16 @@
+@@ -891,9 +1125,16 @@
  
  
  proc UISoundOff {} {
