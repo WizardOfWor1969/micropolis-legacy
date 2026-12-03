@@ -1,6 +1,6 @@
 --- simcity.tcl.orig
 +++ simcity.tcl
-@@ -787,32 +787,171 @@
+@@ -787,32 +787,220 @@
  }
  
  
@@ -72,6 +72,65 @@
 +  return $SoundDir
 +}
 +
++proc SoundWav {name speed loop} {
++  global SoundFile SoundCache tk_library env
++  set dir $tk_library
++  if {[info exists env(SIMRES)]} {
++    set dir $env(SIMRES)
++  }
++  if {[string index $dir [expr {[string length $dir] - 1}]] != "/"} {
++    append dir "/"
++  }
++  set au $dir$SoundFile($name)
++  # The recordings stop dead at a high level, which ends every sound in
++  # a thump.  sox takes the DC offset off and fades the ends, once, with
++  # the result cached; without sox the .au is played as it is.
++  if {[auto_execok sox] == ""} {
++    return $au
++  }
++  if {![info exists SoundCache]} {
++    if {[info exists env(XDG_CACHE_HOME)]} {
++      set SoundCache $env(XDG_CACHE_HOME)
++    } else {
++      set SoundCache $env(HOME)/.cache
++    }
++    set SoundCache $SoundCache/micropolis-legacy/sound
++    catch {exec mkdir -p $SoundCache}
++  }
++  set speed [expr {$speed / 10 * 10}]
++  set suffix ""
++  if {$loop} {
++    set suffix "-loop"
++  }
++  set wav $SoundCache/$name-$speed$suffix.wav
++  if {![file exists $wav]} {
++    set effects "highpass 20 fade q 0.005 0 0.01"
++    if {$speed != 100} {
++      set effects "speed [expr {$speed / 100.0}] $effects"
++    }
++    if {$loop} {
++      # 40 copies of the faded segment, so that the loop restarts rarely
++      # and every repeat still begins and ends at silence
++      set part $SoundCache/$name-$speed$suffix-part.wav
++      set copies {}
++      for {set i 0} {$i < 40} {incr i} {
++        lappend copies $part
++      }
++      if {[catch {eval exec sox $au $part $effects}] ||
++          [catch {eval exec sox $copies $wav}]} {
++        catch {exec rm -f $part}
++        return $au
++      }
++      catch {exec rm -f $part}
++    } else {
++      if {[catch {eval exec sox $au $wav $effects}]} {
++        return $au
+       }
+     }
+   }
++  return $wav
+ }
+ 
 +proc SoundStopName {name} {
 +  global SoundPid
 +  if {[info exists SoundPid($name)]} {
@@ -81,7 +140,7 @@
 +        catch {kill 15 $pid}
 +        catch {close $f}
 +        break
-       }
++      }
 +      catch {close $f}
 +      after 20
 +    }
@@ -103,20 +162,10 @@
 +  } else {
 +    if {[info exists SoundPid($name)]} {
 +      return
-     }
-   }
-+  set dir $tk_library
-+  if {[info exists env(SIMRES)]} {
-+    set dir $env(SIMRES)
-+  }
-+  if {[string index $dir [expr {[string length $dir] - 1}]] != "/"} {
-+    append dir "/"
++    }
 +  }
 +  set cmd $player
-+  lappend cmd $dir$SoundFile($name)
-+  if {($speed != 100) && ([file tail [lindex $player 0]] == "play")} {
-+    lappend cmd speed [expr {$speed / 100.0}]
-+  }
++  lappend cmd [SoundWav $name $speed $loop]
 +  set pidfile [SoundDir]/$name.pid
 +  if {$loop} {
 +    set script {echo $$ > "$0"; trap 'kill $child 2>/dev/null; exit 0' TERM INT HUP
@@ -133,13 +182,13 @@
 +  }
 +  catch {eval exec sh -c [list $script] $pidfile $cmd &}
 +  set SoundPid($name) $pidfile
- }
- 
- 
++}
++
++
 +proc UIDoSoundOn {win cmd} {
 +  UIDoSound "sound $cmd"
 +}
-+
+ 
  proc UIDoSound {cmd} {
 -  global Sound SoundServers
 -  if {$Sound} {
@@ -188,7 +237,7 @@
  }
  
  
-@@ -856,11 +995,12 @@
+@@ -856,11 +1044,12 @@
  }
  
  
@@ -203,7 +252,7 @@
  proc SetupSoundServer {win} {
    AddSoundServer $win
  }
-@@ -891,9 +1031,16 @@
+@@ -891,9 +1080,16 @@
  
  
  proc UISoundOff {} {
