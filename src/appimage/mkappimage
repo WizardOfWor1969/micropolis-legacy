@@ -52,10 +52,14 @@ done
 cp -RP "$ASSETS/res" "$ASSETS/images" "$ASSETS/cities" "$SHARE/"
 rm -f "$SHARE/res/sim"
 
-# The scripts turn away TrueColor displays; this build handles them.
-if ! patch -N -r /dev/null -s -p0 -d "$SHARE/res" < "$HERE/whead-truecolor.patch"; then
-    echo "warning: could not apply the TrueColor display fix to res/whead.tcl" >&2
-fi
+# The scripts turn away TrueColor displays, which this build handles, and
+# talk to a sound server DUX never released: the patches play the sounds
+# with whatever audio player is on the machine instead.
+for patch in "$HERE"/*.patch; do
+    if ! patch -N -r /dev/null -s -p0 -d "$SHARE/res" < "$patch"; then
+        echo "warning: could not apply $(basename "$patch") to res/" >&2
+    fi
+done
 
 install -m 755 "$HERE/AppRun" "$APPDIR/AppRun"
 cp "$HERE/micropolis-legacy.desktop" "$APPDIR/"

@@ -1,0 +1,222 @@
+--- simcity.tcl.orig
++++ simcity.tcl
+@@ -787,32 +787,171 @@
+ }
+ 
+ 
+-proc UIDoSoundOn {win cmd} {
+-  global Sound SoundServers
+-  if {$Sound} {
+-    set win [WindowLink [winfo toplevel $win].head]
+-    if {[lsearch $SoundServers $win] != -1} {
+-      set cmd "send -quick -server $win Sound sound $cmd"
+-      if {[catch $cmd]} {
+-	# XXX: Lost a sound server...
+-	LostSoundServer $win
++# The sound server DUX shipped with SimCity was never released, so sounds
++# are played here by whatever audio player is on the machine.  The game
++# only sends "sound play <name> [-replay] [-repeat N] -channel <chan>
++# [-speed P]" and "sound stop <name>", plus the same without the "sound"
++# prefix from UIDoSoundOn.  This Tcl has no "end" indexes, elseif, switch,
++# multi-variable foreach, file join or file mkdir, and its "exec ... &"
++# returns nothing, so the shells started here record their own pids.
++
++set table {
++  Rumble rumble.au HeavyTraffic traffic.au Siren siren.au
++  HonkHonk-Low honk-low.au HonkHonk-Med honk-med.au HonkHonk-High honk-hi.au
++  Monster monster.au Explosion-High expl-hi.au Explosion-Low expl-low.au
++  QuackQuack quack.au Ignition ignition.au Whip whip.au Cuckoo cuckoo.au
++  Boing boing.au Skid skid.au Computer computer.au Unix unix.au
++  Sorry sorry.au UhUh uhuh.au Woosh woosh.au Aaah aaah.au Oop oop.au
++  Beep beep.au Bop bop.au Zone zone.au Build build.au
++  Res res.au Com com.au Ind ind.au Fire fire.au Query query.au
++  Police police.au Wire wire.au Bulldozer bulldoze.au Rail rail.au
++  Road road.au Chalk chalk.au Eraser eraser.au Stadium stadium.au
++  Park park.au Seaport seaport.au Coal coal.au Nuclear nuclear.au
++  Airport airport.au
++  1 bulldoze.au
++}
++for {set i 0} {$i < [llength $table]} {incr i 2} {
++  set SoundFile([lindex $table $i]) [lindex $table [expr {$i + 1}]]
++}
++
++proc SoundPlayer {} {
++  global SoundPlayer
++  if {[info exists SoundPlayer]} {
++    return $SoundPlayer
++  }
++  set SoundPlayer {}
++  foreach candidate {
++    {paplay}
++    {play -q}
++    {aplay -q}
++    {ffplay -nodisp -autoexit -loglevel error}
++  } {
++    if {[auto_execok [lindex $candidate 0]] != ""} {
++      set SoundPlayer $candidate
++      break
++    }
++  }
++  return $SoundPlayer
++}
++
++proc SoundDir {} {
++  global SoundDir env
++  if {[info exists SoundDir]} {
++    return $SoundDir
++  }
++  if {[catch {set SoundDir /tmp/simcity-sound-[file tail [file readlink /proc/self]]}]} {
++    set SoundDir /tmp/simcity-sound-$env(USER)
++  }
++  catch {exec mkdir -p $SoundDir}
++  return $SoundDir
++}
++
++proc SoundStopName {name} {
++  global SoundPid
++  if {[info exists SoundPid($name)]} {
++    # the shell may not have written its pid yet
++    for {set i 0} {$i < 10} {incr i} {
++      if {(![catch {open $SoundPid($name) r} f]) && ([gets $f pid] > 0)} {
++        catch {kill 15 $pid}
++        catch {close $f}
++        break
+       }
++      catch {close $f}
++      after 20
++    }
++    unset SoundPid($name)
++  }
++}
++
++proc SoundPlay {name replay loop speed} {
++  global SoundFile SoundPid tk_library env
++  if {![info exists SoundFile($name)]} {
++    return
++  }
++  set player [SoundPlayer]
++  if {$player == ""} {
++    return
++  }
++  if {$replay} {
++    SoundStopName $name
++  } else {
++    if {[info exists SoundPid($name)]} {
++      return
+     }
+   }
++  set dir $tk_library
++  if {[info exists env(SIMRES)]} {
++    set dir $env(SIMRES)
++  }
++  if {[string index $dir [expr {[string length $dir] - 1}]] != "/"} {
++    append dir "/"
++  }
++  set cmd $player
++  lappend cmd $dir$SoundFile($name)
++  if {($speed != 100) && ([file tail [lindex $player 0]] == "play")} {
++    lappend cmd speed [expr {$speed / 100.0}]
++  }
++  set pidfile [SoundDir]/$name.pid
++  if {$loop} {
++    set script {echo $$ > "$0"; trap 'kill $child 2>/dev/null; exit 0' TERM INT HUP
++while :; do "$@" </dev/null >/dev/null 2>&1 & child=$!; while kill -0 $child 2>/dev/null; do sleep 0.05; done; done}
++  } else {
++    set script {echo $$ > "$0"; exec "$@" </dev/null >/dev/null 2>&1}
++  }
++  # a foreground exec makes the interpreter reap the players that have finished
++  catch {exec /bin/true}
++  # start with an empty pid file, so that an early stop waits for the new pid
++  # instead of reading the previous shell's
++  if {![catch {open $pidfile w} f]} {
++    close $f
++  }
++  catch {eval exec sh -c [list $script] $pidfile $cmd &}
++  set SoundPid($name) $pidfile
+ }
+ 
+ 
++proc UIDoSoundOn {win cmd} {
++  UIDoSound "sound $cmd"
++}
++
+ proc UIDoSound {cmd} {
+-  global Sound SoundServers
+-  if {$Sound} {
+-    foreach win $SoundServers {
+-      set foo "send -quick -server $win Sound $cmd"
+-      if {[catch $foo]} {
+-	# XXX: Lost a sound server...
+-        LostSoundServer $win
++  global Sound
++  if {!$Sound} {
++    return
++  }
++  set words [split $cmd]
++  if {[lindex $words 0] == "sound"} {
++    set words [lrange $words 1 [expr {[llength $words] - 1}]]
++  }
++  set verb [lindex $words 0]
++  set name [lindex $words 1]
++  if {$verb == "stop"} {
++    SoundStopName $name
++    return
++  }
++  if {$verb != "play"} {
++    return
++  }
++  set replay 0
++  set loop 0
++  set speed 100
++  set options [lrange $words 2 [expr {[llength $words] - 1}]]
++  for {set i 0} {$i < [llength $options]} {incr i} {
++    set option [lindex $options $i]
++    if {$option == "-replay"} {
++      set replay 1
++    } else {
++      if {$option == "-repeat"} {
++        set loop 1
++      } else {
++        if {$option == "-speed"} {
++          incr i
++          set speed [lindex $options $i]
++        }
+       }
+     }
+   }
++  SoundPlay $name $replay $loop $speed
+ }
+ 
+ 
+@@ -856,11 +995,12 @@
+ }
+ 
+ 
+-proc UIStopSound {chan sound {opts ""}} {
+-  UIDoSound "sound stop $sound"
++proc UIStopSound {args} {
++  UIDoSound "sound stop [lindex $args [expr {[llength $args] - 1}]]"
+ }
+ 
+ 
++
+ proc SetupSoundServer {win} {
+   AddSoundServer $win
+ }
+@@ -891,9 +1031,16 @@
+ 
+ 
+ proc UISoundOff {} {
++  global SoundPid
++  if {[info exists SoundPid]} {
++    foreach name [array names SoundPid] {
++      SoundStopName $name
++    }
++  }
+ }
+ 
+ 
++
+ proc MonsterSpeed {} {
+   return [expr "[sim Rand 40] + 70"]
+ }
