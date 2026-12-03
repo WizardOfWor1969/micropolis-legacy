@@ -530,7 +530,8 @@ MicropolisTimerProc(ClientData clientData)
 void
 ReallyStartMicropolisTimer(ClientData clientData)
 {
-  int delay = sim_delay;
+  int delay = sim_delay; /* milliseconds, which is how the scripts' "sim
+			    Delay" and its Priority menu mean it */
   XDisplay *xd = XDisplays;
 
   StopMicropolisTimer();
@@ -541,7 +542,7 @@ ReallyStartMicropolisTimer(ClientData clientData)
 	(xd->tkDisplay->buttonWinPtr != NULL) ||
 	(xd->tkDisplay->grabWinPtr != NULL)) {
       if (ShakeNow || NeedRest) {
-	if (delay < 50000) delay = 50000;
+	if (delay < 50) delay = 50;
       } else {
       }
       break;
@@ -551,8 +552,8 @@ ReallyStartMicropolisTimer(ClientData clientData)
 
   sim_timer_token =
     Tk_CreateMicroTimerHandler(
-      0,
-      delay,
+      delay / 1000,
+      (delay % 1000) * 1000,
       MicropolisTimerProc,
       (ClientData)0);
 

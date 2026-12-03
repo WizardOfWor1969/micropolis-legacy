@@ -6,7 +6,7 @@
 char *MicropolisVersion = "4.0";
 Sim *sim = NULL;
 int sim_loops = 0;
-int sim_delay = 50;
+int sim_delay = 50; /* milliseconds between simulation frames */
 int sim_skips = 0;
 int sim_skip = 0;
 int sim_paused = 0;
