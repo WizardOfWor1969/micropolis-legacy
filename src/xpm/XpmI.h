@@ -84,6 +84,15 @@ extern FILE *popen();
 #endif
 #endif
 
+/* Likewise on any platform where long is 64 bits (Linux x86_64, aarch64,
+   riscv64, IRIX n64, AIX -q64, 64 bit Sun cc): the fast paths in create.c
+   and scan.c store 32 bit pixels through unsigned long. */
+#if defined(_LP64) || defined(__LP64__) || defined(__arch64__) || defined(__64BIT__)
+#ifndef LONG64
+#define LONG64
+#endif
+#endif
+
 #ifdef VMS
 #include <unixio.h>
 #include <file.h>

@@ -33,7 +33,7 @@ This builds the bundled Tcl, TclX, XPM and Tk libraries and leaves the `sim` bin
 
 Most commonly this is an authorization issue. Try running `xhost +`.
 
-Second most common problem is lack of 8-bit color display or visual. Try changing number of colors to 8bpp or add add a 8bpp visual.
+Second most common problem is lack of 8-bit color display or visual. Try changing number of colors to 8bpp or add add a 8bpp visual. Current builds also run directly on 24 and 32 bit TrueColor displays, which is what a modern X server gives you, so the 8-bit visual is only needed for the old binaries. The scripts still turn away such displays, though: `res/whead.tcl` only accepts `pseudocolor` (and 1-bit `staticgray`) visuals. To play on a TrueColor display, add `("$visual" == "truecolor") || ("$visual" == "directcolor") ||` to that test.
 
 ### The window editor is too small on a modern screen
 

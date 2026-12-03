@@ -11,7 +11,6 @@ int DynamicData[32];
   unsigned char *imageBase; \
   unsigned char *image; \
   unsigned QUAD *mem; \
-  unsigned QUAD l; \
   int lineBytes = view->line_bytes8; \
   int pixelBytes = view->pixel_bytes; \
   mp = &Map[0][0]; \
@@ -23,58 +22,27 @@ int DynamicData[32];
       if (tile >= TILE_COUNT) tile -= TILE_COUNT;
 
 
-#if defined(MSDOS) || defined(OSF1) || defined(IS_INTEL)
-
+/* mem points at a row of the 4x3 pixel small tile, image at the map.  The
+   tiles were copied verbatim out of the tilessm.xpm image, so a plain byte
+   copy in the display's native pixel layout is all that is needed; indexing
+   them as QUADs broke on 64-bit machines where QUAD is 8 bytes. */
 #define ROW1_8(n) \
-      l = mem[n]; \
-      image[0] = l; \
-      image[1] = l >>8; \
-      image[2] = l >>16; \
+      memcpy((char *)image, ((char *)mem) + (n * 4), 3); \
       image += lineBytes;
 
 #define ROW1_16(n) \
       memcpy((char *)image, ((char *)mem) + (n * 4 * 2), (3 * 2)); \
       image += lineBytes;
 
+/* Depth 24 is 4 bytes per pixel here, same as 32: w_x.c sets pixel_bytes
+   to 4 for it, and the tiles in smalltiles are copied at that size. */
 #define ROW1_24(n) \
-      memcpy((char *)image, ((char *)mem) + (n * 4 * 3), (3 * 3)); \
+      memcpy((char *)image, ((char *)mem) + (n * 4 * 4), (3 * 4)); \
       image += lineBytes;
 
 #define ROW1_32(n) \
       memcpy((char *)image, ((char *)mem) + (n * 4 * 4), (3 * 4)); \
       image += lineBytes;
-
-#else
-
-#define ROW1_8(n) \
-      l = mem[n]; \
-      image[0] = l >>24; \
-      image[1] = l >>16; \
-      image[2] = l >>8; \
-      image += lineBytes;
-
-#define ROW1_16(n) \
-      l = mem[n]; /* XXX: WRONG. handle depth */ \
-      image[0] = l >>24; \
-      image[1] = l >>16; \
-      image[2] = l >>8; \
-      image += lineBytes;
-
-#define ROW1_24(n) \
-      l = mem[n]; /* XXX: WRONG. handle depth */ \
-      image[0] = l >>24; \
-      image[1] = l >>16; \
-      image[2] = l >>8; \
-      image += lineBytes;
-
-#define ROW1_32(n) \
-      l = mem[n]; /* XXX: WRONG. handle depth */ \
-      image[0] = l >>24; \
-      image[1] = l >>16; \
-      image[2] = l >>8; \
-      image += lineBytes;
-
-#endif
 
 #define ROW3_8 ROW1_8(0) ROW1_8(1) ROW1_8(2)
 #define ROW3_16 ROW1_16(0) ROW1_16(1) ROW1_16(2)
@@ -171,7 +139,6 @@ void drawPower(SimView *view)
   short *mp;
   unsigned char *image, *imageBase;
   unsigned QUAD *mem;
-  unsigned QUAD l;
   int lineBytes = view->line_bytes8;
   int pixelBytes = view->pixel_bytes;
 
