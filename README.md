@@ -45,6 +45,10 @@ Second most common problem is lack of 8-bit color display or visual. Try changin
 
 Edit `res/weditor.tcl` and change "wm maxsize ..."
 
+### The Time menu doesn't slow the traffic
+
+Time only throttles the simulation: Slow runs it every fifth frame, Medium every third, Fast on every frame. Sprites, tile animation and the view itself still update on every frame; the frame rate is the Priority menu's job. The startup default of 50 ms is 20 frames a second, which makes Fast about three seconds a month. This is how the engine has always worked.
+
 ## Currently supported OS
 
 Binaries available for:
